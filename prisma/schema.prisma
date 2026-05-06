@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  bio          String?
+  emoji        String   @default("🙂")
+  color        String   @default("#7c3aed")
+  createdAt    DateTime @default(now())
+
+  memberships Membership[]
+  proposed    Outing[]     @relation("Proposer")
+  votes       Vote[]
+  messages    Message[]
+  sessions    Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Group {
+  id         String   @id @default(cuid())
+  name       String
+  emoji      String   @default("🎉")
+  color      String   @default("#7c3aed")
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+
+  memberships Membership[]
+  outings     Outing[]
+}
+
+model Membership {
+  id      String @id @default(cuid())
+  userId  String
+  groupId String
+  role    String @default("member")
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+}
+
+model Outing {
+  id           String    @id @default(cuid())
+  groupId      String
+  proposerId   String
+  title        String
+  description  String?
+  location     String?
+  status       String    @default("polling")
+  finalDate    DateTime?
+  finalEndDate DateTime?
+  createdAt    DateTime  @default(now())
+
+  group    Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  proposer User         @relation("Proposer", fields: [proposerId], references: [id], onDelete: Cascade)
+  options  DateOption[]
+  messages Message[]
+}
+
+model DateOption {
+  id       String    @id @default(cuid())
+  outingId String
+  startsAt DateTime
+  endsAt   DateTime?
+  outing   Outing    @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  votes    Vote[]
+}
+
+model Vote {
+  id           String     @id @default(cuid())
+  dateOptionId String
+  userId       String
+  response     String
+  dateOption   DateOption @relation(fields: [dateOptionId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([dateOptionId, userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  outingId  String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+  outing    Outing   @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
